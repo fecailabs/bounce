@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +32,7 @@ type Options struct {
 	Only        map[string]bool
 	Canary      string
 	FuzzNames   bool
+	Follow      bool
 	Concurrency int
 	Delay       time.Duration
 }
@@ -115,6 +117,16 @@ func test(client *httpx.Client, options Options, item job) (Finding, bool) {
 		if detect.LocationMatch(detect.RefreshTarget(response.Header.Get("Refresh")), options.Canary) {
 			return finding(options, item, vector, "refresh-header", "high", response.Status), true
 		}
+		if options.Follow {
+			if hop, ok := followOnce(client, item.target, response); ok {
+				if detect.LocationMatch(hop.Header.Get("Location"), options.Canary) {
+					return finding(options, item, vector, "second-hop", "high", hop.Status), true
+				}
+				if detect.BodyRedirect(hop.Body, options.Canary) {
+					return finding(options, item, vector, "second-hop-client-side", "medium", hop.Status), true
+				}
+			}
+		}
 	}
 	for _, vector := range payload.SchemeVectors(options.Canary) {
 		response, err := send(client, options, item, vector)
@@ -135,6 +147,29 @@ func test(client *httpx.Client, options Options, item job) (Finding, bool) {
 		}
 	}
 	return Finding{}, false
+}
+
+func followOnce(client *httpx.Client, base string, response *httpx.Response) (*httpx.Response, bool) {
+	if response.Status < 300 || response.Status >= 400 {
+		return nil, false
+	}
+	location := response.Header.Get("Location")
+	if location == "" {
+		return nil, false
+	}
+	origin, err := url.Parse(base)
+	if err != nil {
+		return nil, false
+	}
+	next, err := origin.Parse(location)
+	if err != nil || !strings.EqualFold(next.Host, origin.Host) {
+		return nil, false
+	}
+	hop, err := client.Send("GET", next.String(), "")
+	if err != nil {
+		return nil, false
+	}
+	return hop, true
 }
 
 func finding(options Options, item job, vector, kind, confidence string, status int) Finding {

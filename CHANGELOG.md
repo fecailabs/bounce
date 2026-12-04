@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Added an optional single same-origin redirect hop (`-follow`): when a vector produces a
+  same-origin 30x, bounce follows it once and re-checks the next hop's Location and body,
+  catching two-stage open redirects.
+
 ## 0.2.0
 
 - The host matcher now browser-normalises the authority before comparing: it decodes

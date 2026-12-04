@@ -14,7 +14,7 @@ import (
 	"github.com/fecailabs/bounce/internal/scan"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 func main() {
 	config, err := cli.Parse(os.Args[1:])
@@ -56,6 +56,7 @@ func main() {
 		Only:        parseOnly(config.Params),
 		Canary:      canary,
 		FuzzNames:   config.FuzzNames,
+		Follow:      config.Follow,
 		Concurrency: config.Concurrency,
 		Delay:       time.Duration(config.Delay) * time.Millisecond,
 	})

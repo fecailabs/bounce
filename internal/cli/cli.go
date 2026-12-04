@@ -17,6 +17,7 @@ type Config struct {
 	Params      string
 	Canary      string
 	FuzzNames   bool
+	Follow      bool
 	Concurrency int
 	Timeout     int
 	Delay       int
@@ -48,6 +49,7 @@ func Parse(args []string) (*Config, error) {
 	set.StringVar(&config.Params, "p", "", "comma-separated parameters to test (default: all)")
 	set.StringVar(&config.Canary, "canary", "", "canary host to redirect to (default: a random sentinel)")
 	set.BoolVar(&config.FuzzNames, "fuzz-names", false, "also inject common redirect parameter names that are absent")
+	set.BoolVar(&config.Follow, "follow", false, "follow one same-origin redirect hop and re-check")
 	set.IntVar(&config.Concurrency, "c", 30, "concurrent requests")
 	set.IntVar(&config.Timeout, "t", 10, "per-request timeout in seconds")
 	set.IntVar(&config.Delay, "delay", 0, "milliseconds between requests per worker")
