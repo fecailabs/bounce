@@ -35,6 +35,18 @@ func Vectors(canary string) []string {
 		"//" + canary + "?",
 		"//" + canary + "#",
 		"https://" + canary + "\t",
+		"//" + canary + "%00",
+		"/%252f%252f" + canary,
+		"//%EF%BC%8F" + canary,
+		"https://" + canary + "%2e",
+		"//" + canary + "\\.",
+	}
+}
+
+func SchemeVectors(canary string) []string {
+	return []string{
+		"javascript:alert('" + canary + "')//",
+		"data:text/html,<script>/*" + canary + "*/</script>",
 	}
 }
 
@@ -42,5 +54,16 @@ func Markup(canary string) []string {
 	return []string{
 		"https://" + canary,
 		"//" + canary,
+	}
+}
+
+func ParamNames() []string {
+	return []string{
+		"next", "url", "redirect", "redir", "redirect_uri", "redirect_url",
+		"return", "returnurl", "return_url", "returnto", "continue", "dest",
+		"destination", "goto", "go", "out", "view", "to", "u", "r", "link",
+		"target", "rurl", "forward", "forward_url", "callback", "cb", "back",
+		"backurl", "success", "success_url", "cancel", "cancelurl", "image",
+		"image_url", "file", "path", "domain", "host", "site", "page",
 	}
 }

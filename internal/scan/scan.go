@@ -21,6 +21,7 @@ type Finding struct {
 	Where      string `json:"where"`
 	Vector     string `json:"vector"`
 	Kind       string `json:"kind"`
+	Status     int    `json:"status"`
 	Confidence string `json:"confidence"`
 }
 
@@ -29,6 +30,7 @@ type Options struct {
 	Body        string
 	Only        map[string]bool
 	Canary      string
+	FuzzNames   bool
 	Concurrency int
 	Delay       time.Duration
 }
@@ -42,7 +44,9 @@ type job struct {
 func Run(client *httpx.Client, targets []string, options Options) []Finding {
 	var jobs []job
 	for _, target := range targets {
+		present := map[string]bool{}
 		for _, param := range queryParams(target) {
+			present[param] = true
 			if allowed(options.Only, param) {
 				jobs = append(jobs, job{target, param, "query"})
 			}
@@ -51,6 +55,13 @@ func Run(client *httpx.Client, targets []string, options Options) []Finding {
 			for _, param := range bodyParams(options.Body) {
 				if allowed(options.Only, param) {
 					jobs = append(jobs, job{target, param, "body"})
+				}
+			}
+		}
+		if options.FuzzNames {
+			for _, name := range payload.ParamNames() {
+				if !present[name] && allowed(options.Only, name) {
+					jobs = append(jobs, job{target, name, "name"})
 				}
 			}
 		}
@@ -99,10 +110,19 @@ func test(client *httpx.Client, options Options, item job) (Finding, bool) {
 			continue
 		}
 		if detect.LocationMatch(response.Header.Get("Location"), options.Canary) {
-			return Finding{
-				URL: item.target, Method: options.Method, Param: item.param, Where: item.where,
-				Vector: vector, Kind: "header", Confidence: "high",
-			}, true
+			return finding(options, item, vector, "header", "high", response.Status), true
+		}
+		if detect.LocationMatch(detect.RefreshTarget(response.Header.Get("Refresh")), options.Canary) {
+			return finding(options, item, vector, "refresh-header", "high", response.Status), true
+		}
+	}
+	for _, vector := range payload.SchemeVectors(options.Canary) {
+		response, err := send(client, options, item, vector)
+		if err != nil {
+			continue
+		}
+		if scheme := detect.SchemeMatch(response.Header.Get("Location"), options.Canary); scheme != "" {
+			return finding(options, item, vector, scheme+"-scheme", "high", response.Status), true
 		}
 	}
 	for _, vector := range payload.Markup(options.Canary) {
@@ -111,13 +131,17 @@ func test(client *httpx.Client, options Options, item job) (Finding, bool) {
 			continue
 		}
 		if detect.BodyRedirect(response.Body, options.Canary) {
-			return Finding{
-				URL: item.target, Method: options.Method, Param: item.param, Where: item.where,
-				Vector: vector, Kind: "client-side", Confidence: "medium",
-			}, true
+			return finding(options, item, vector, "client-side", "medium", response.Status), true
 		}
 	}
 	return Finding{}, false
+}
+
+func finding(options Options, item job, vector, kind, confidence string, status int) Finding {
+	return Finding{
+		URL: item.target, Method: options.Method, Param: item.param, Where: item.where,
+		Vector: vector, Kind: kind, Status: status, Confidence: confidence,
+	}
 }
 
 func send(client *httpx.Client, options Options, item job, value string) (*httpx.Response, error) {
@@ -127,6 +151,13 @@ func send(client *httpx.Client, options Options, item job, value string) (*httpx
 			return nil, errNoParam
 		}
 		return client.Send("POST", item.target, body)
+	}
+	if item.where == "name" {
+		target, ok := addQuery(item.target, item.param, value)
+		if !ok {
+			return nil, errNoParam
+		}
+		return client.Send(options.Method, target, options.Body)
 	}
 	target, ok := injectQuery(item.target, item.param, value)
 	if !ok {
@@ -170,6 +201,17 @@ func injectQuery(raw, param, value string) (string, bool) {
 	if _, ok := query[param]; !ok {
 		return "", false
 	}
+	query.Set(param, value)
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), true
+}
+
+func addQuery(raw, param, value string) (string, bool) {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	query := parsed.Query()
 	query.Set(param, value)
 	parsed.RawQuery = query.Encode()
 	return parsed.String(), true

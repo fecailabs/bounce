@@ -13,7 +13,15 @@ redirect sink — and comparing it to the canary, rather than matching a bare su
   (`https://target@canary`), encoded slash, trailing whitespace, and fragment and query
   terminators.
 - Host-based confirmation: the redirect target's host must equal the canary, so a canary
-  appearing only in the path or query does not false-positive.
+  appearing only in the path or query does not false-positive. The matcher browser-
+  normalises the authority — decoding encoded slashes and backslashes, stripping encoded
+  tabs and whitespace, and truncating at a null byte — so encoded bypass vectors are
+  recognised when they succeed.
+- Optional redirect parameter-name fuzzing (`-fuzz-names`): injects a built-in list of
+  common redirect parameter names (`next`, `url`, `return`, `dest`, ...) even when the URL
+  has no parameters.
+- Detection of `Refresh`-header redirects and of `data:`/`javascript:` scheme redirects
+  (redirect-to-XSS), reported distinctly from `Location`-header redirects.
 - Client-side redirect detection for `meta http-equiv="refresh"` and JavaScript
   `location` sinks, reported at medium confidence.
 - A random canary host per run, or a custom one with `-canary`.

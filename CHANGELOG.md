@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+- The host matcher now browser-normalises the authority before comparing: it decodes
+  encoded slashes and backslashes, strips encoded tabs and whitespace, and truncates at a
+  null byte. This fixes false negatives where bounce emitted encoded-slash, encoded-
+  backslash and encoded-tab vectors but could not recognise them when they succeeded.
+- Added optional redirect parameter-name fuzzing (`-fuzz-names`) that injects a built-in
+  list of common redirect parameter names even when they are absent from the URL.
+- Added detection of redirects driven by the `Refresh` response header.
+- Added `data:` and `javascript:` scheme vectors for redirect-to-XSS, reported distinctly.
+- Added double-encoded, unicode full-width-slash, null-byte and extra encoding vectors.
+- Expanded the client-side redirect sink list and recorded the response status on findings.
+
 ## 0.1.0
 
 Initial release.
